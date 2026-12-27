@@ -90,7 +90,7 @@ class LabelRobustScoreSoft:
         self.dataset = dataset
         self.class_map = class_map
         self.class_to_indices = self._get_class_to_indices(dst_train, class_map, num_classes)
-        if dataset not in ['CIFAR10', 'CIFAR100']:
+        if dataset not in ['CIFAR10', 'CIFAR100'] and random_data_format == 'image':
             self.class_to_samples = self._get_class_to_samples(dst_train, class_map, num_classes)
         self.dst_train = dst_train
 
@@ -103,6 +103,8 @@ class LabelRobustScoreSoft:
         self.test_loader_real = DataLoader(dst_test_real, batch_size=real_batch_size, num_workers=num_workers, sampler=test_sampler_real)
         self.test_loader_syn = DataLoader(dst_test_syn, batch_size=syn_batch_size, num_workers=num_workers, sampler=test_sampler_syn)
 
+        if soft_label_mode == 'S' and random_data_format != 'tensor':
+            raise ValueError("soft_label_mode 'S' needs random_data_format 'tensor', because each random image needs its own soft label")
         self.soft_label_mode = soft_label_mode
         self.soft_label_criterion = soft_label_criterion
         self.loss_fn_kwargs = loss_fn_kwargs
@@ -448,7 +450,8 @@ class LabelRobustScoreSoft:
         
         with torch.no_grad():
             for image_batch in batches:
-                outputs = self.teacher_model(image_batch)
+                outputs = [teacher_model(image_batch) for teacher_model in self.teacher_models]
+                outputs = torch.stack(outputs, dim=0).mean(dim=0)
                 soft_labels.append(outputs.detach().cpu())
         
         soft_labels = torch.cat(soft_labels, dim=0)
@@ -458,7 +461,8 @@ class LabelRobustScoreSoft:
     def _get_random_data_helper(self, eval_iter):
         if self.rank == 0:
             if self.random_data_format == 'tensor':
-                random_data_tensors, _ = get_random_data_tensors(self.dataset, self.dst_train, self.class_to_indices, self.ipc, eval_iter, self.random_data_path)
+                random_data_tensors, _ = get_random_data_tensors(self.dataset, self.dst_train, self.class_to_indices, self.ipc, self.class_map, eval_iter, self.random_data_path)
+                random_data_tensors = random_data_tensors.to(self.device)
             elif self.random_data_format == 'image':
                 if self.dataset in ['CIFAR10', 'CIFAR100']:
                     random_data_path = get_random_data_path_from_cifar(self.dataset, self.dst_train, self.class_to_indices, self.ipc, eval_iter, self.random_data_path)
@@ -469,7 +473,7 @@ class LabelRobustScoreSoft:
         else:
             if self.random_data_format == 'tensor':
                 random_data_tensors = torch.empty((self.num_classes * self.ipc, 3, self.im_size[0], self.im_size[1]), 
-                                                    device='cpu')
+                                                    device=self.device)
             elif self.random_data_format == 'image':
                 random_data_path = ""
             else:
@@ -487,7 +491,8 @@ class LabelRobustScoreSoft:
             random_data_soft_labels = None
 
         if self.random_data_format == 'tensor':
-            return None, random_data_tensors, random_data_soft_labels
+            # keep tensors on CPU so that DataLoader workers can index them
+            return None, random_data_tensors.cpu(), random_data_soft_labels
         else:
             return random_data_path, None, None
     
@@ -560,8 +565,9 @@ class LabelRobustScoreSoft:
 
             hlr = 1.00 * (full_data_hard_label_acc - syn_data_hard_label_acc)
             ior = 1.00 * (syn_data_soft_label_acc - random_data_soft_label_acc)
-            alpha = lrs_lambda * ior - (1 - lrs_lambda) * hlr
-            lrs = (np.exp(alpha) - np.exp(-1)) / (np.exp(1) - np.exp(-1))
+            # accuracies are in percentage points, while alpha must be in [-1, 1]
+            alpha = (lrs_lambda * ior - (1 - lrs_lambda) * hlr) / 100
+            lrs = 100 * (np.exp(alpha) - np.exp(-1)) / (np.exp(1) - np.exp(-1))
 
             hard_label_recovery.append(hlr)
             improvement_over_random.append(ior)
@@ -601,6 +607,10 @@ class LabelRobustScoreSoft:
         
         if self.use_dist:
             torch.distributed.destroy_process_group()
+
+        # means and stds are only computed on rank 0
+        if self.rank != 0:
+            return None
     
         return {
             "hard_label_recovery_mean": hard_label_recovery_mean,

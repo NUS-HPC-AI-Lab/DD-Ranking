@@ -175,8 +175,10 @@ def train_one_epoch(
 
         raw_targets = targets.clone()
         if soft_label_mode == 'M':
-            tea_outputs = [tea_model(images) for tea_model in tea_models]
-            tea_output = torch.stack(tea_outputs, dim=0).mean(dim=0)
+            # the teacher is fixed, so keeping its graph would only cost memory
+            with torch.no_grad():
+                tea_outputs = [tea_model(images) for tea_model in tea_models]
+                tea_output = torch.stack(tea_outputs, dim=0).mean(dim=0)
             targets = tea_output
 
         output = stu_model(images)

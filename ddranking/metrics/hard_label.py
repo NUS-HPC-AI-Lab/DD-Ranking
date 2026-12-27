@@ -82,7 +82,7 @@ class LabelRobustScoreHard:
         self.dataset = dataset
         self.class_map = class_map
         self.class_to_indices = self._get_class_indices(dst_train, class_map, num_classes)
-        if dataset not in ['CIFAR10', 'CIFAR100']:
+        if dataset not in ['CIFAR10', 'CIFAR100'] and random_data_format == 'image':
             self.class_to_samples = self._get_class_to_samples(dst_train, class_map, num_classes)
         self.dst_train = dst_train
 
@@ -318,7 +318,8 @@ class LabelRobustScoreHard:
                 random_data_path = broadcast_string(random_data_path, device=self.device, src=0)
 
         if self.random_data_format == 'tensor':
-            return None, random_data_tensors, random_data_hard_labels
+            # keep tensors on CPU so that DataLoader workers can index them
+            return None, random_data_tensors.cpu(), random_data_hard_labels.cpu()
         else:
             return random_data_path, None, None
     
@@ -379,9 +380,9 @@ class LabelRobustScoreHard:
 
             hlr = 1.00 * (full_data_hard_label_acc - syn_data_hard_label_acc)
             ior = 1.00 * (syn_data_hard_label_acc - random_data_hard_label_acc)
-            alpha = lrs_lambda * ior - (1 - lrs_lambda) * hlr
-            lrs = (np.exp(alpha) - np.exp(-1)) / (np.exp(1) - np.exp(-1))
-            lrs_list.append(lrs)
+            # accuracies are in percentage points, while alpha must be in [-1, 1]
+            alpha = (lrs_lambda * ior - (1 - lrs_lambda) * hlr) / 100
+            lrs = 100 * (np.exp(alpha) - np.exp(-1)) / (np.exp(1) - np.exp(-1))
 
             hard_label_recovery.append(hlr)
             improvement_over_random.append(ior)
@@ -421,6 +422,10 @@ class LabelRobustScoreHard:
 
         if self.use_dist:
             torch.distributed.destroy_process_group()
+
+        # means and stds are only computed on rank 0
+        if self.rank != 0:
+            return None
 
         return {
             "hard_label_recovery_mean": hard_label_recovery_mean,

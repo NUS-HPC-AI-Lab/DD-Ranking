@@ -71,6 +71,6 @@ real_batch_size: 128
 eval_full_data: false
 
 # save path
-save_path: ./results/imagenet1k/ipc1/dwa.csv
+save_path: ./results/imagenet1k/ipc50/dwa.csv
 random_data_format: image
-random_data_path: ./random_data/DWA/ImageNet1K/IPC1/
+random_data_path: ./random_data/DWA/ImageNet1K/IPC50/

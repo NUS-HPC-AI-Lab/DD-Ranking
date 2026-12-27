@@ -38,7 +38,7 @@ method_name = "RDED"
 dataset = "CIFAR100"
 im_size = (32, 32)
 data_dir = os.path.join(root, "./datasets")
-model_name = "ConvNet-4-BN"
+model_name = "ConvNet-3-BN"
 cutmix_params = {"beta": 1.0}
 ipc = 50
 
@@ -85,7 +85,7 @@ convd4_soft_obj = LabelRobustScoreSoft(
     random_data_format='image',
     random_data_path=random_data_path,
     teacher_dir="./teacher_models",
-    teacher_model_names=["ConvNet-4-BN"],
+    teacher_model_names=["ConvNet-3-BN"],
     data_aug_func='cutmix',
     aug_params=cutmix_params,
     use_zca=False,

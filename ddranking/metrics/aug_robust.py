@@ -95,7 +95,7 @@ class AugmentationRobustScore:
         self.dataset = dataset
         self.class_map = class_map
         self.class_to_indices = self._get_class_to_indices(dst_train, class_map, num_classes)
-        if dataset not in ['CIFAR10', 'CIFAR100']:
+        if dataset not in ['CIFAR10', 'CIFAR100'] and random_data_format == 'image':
             self.class_to_samples = self._get_class_to_samples(dst_train, class_map, num_classes)
         self.dst_train = dst_train
 
@@ -125,6 +125,7 @@ class AugmentationRobustScore:
         # training info
         self.optimizer = optimizer
         self.lr_scheduler = lr_scheduler
+        self.step_size = step_size
         self.weight_decay = weight_decay
 
         self.momentum = momentum
@@ -155,6 +156,7 @@ class AugmentationRobustScore:
 
         # teacher model
         self.stu_use_torchvision = stu_use_torchvision
+        self.teacher_models = None  # hard labels need no teacher
 
         if label_type == 'soft':
             pretrained_model_paths = get_pretrained_model_path(teacher_dir, teacher_model_names, dataset)
@@ -283,7 +285,7 @@ class AugmentationRobustScore:
 
         loss_fn = torch.nn.CrossEntropyLoss()
         optimizer = get_optimizer(self.optimizer, model, lr, self.weight_decay, self.momentum)
-        lr_scheduler = get_lr_scheduler(self.lr_scheduler, optimizer, self.num_epochs)
+        lr_scheduler = get_lr_scheduler(self.lr_scheduler, optimizer, self.num_epochs, self.step_size)
 
         best_acc1 = 0
         for epoch in tqdm(range(self.num_epochs), total=self.num_epochs, desc="Training with hard labels", disable=self.rank != 0):
@@ -301,7 +303,7 @@ class AugmentationRobustScore:
             if (epoch + 1) % self.test_interval == 0:
                 acc1 = validate(
                     model=model, 
-                    loader=self.test_loader_real,
+                    loader=self.test_loader_syn,
                     class_map=self.class_map,
                     device=self.device
                 )
@@ -337,7 +339,7 @@ class AugmentationRobustScore:
             raise NotImplementedError(f"Soft label criterion {self.soft_label_criterion} not implemented")
         
         optimizer = get_optimizer(self.optimizer, model, lr, self.weight_decay, self.momentum)
-        lr_scheduler = get_lr_scheduler(self.lr_scheduler, optimizer, self.num_epochs)
+        lr_scheduler = get_lr_scheduler(self.lr_scheduler, optimizer, self.num_epochs, self.step_size)
 
         best_acc1 = 0
         for epoch in tqdm(range(self.num_epochs), total=self.num_epochs, desc="Training with soft labels", disable=self.rank != 0):
@@ -383,7 +385,8 @@ class AugmentationRobustScore:
     def _get_random_data_helper(self, eval_iter):
         if self.rank == 0:
             if self.random_data_format == 'tensor':
-                random_data_tensors, random_data_hard_labels = get_random_data_tensors(self.dataset, self.dst_train, self.class_to_indices, self.ipc, eval_iter, self.random_data_path)
+                random_data_tensors, random_data_hard_labels = get_random_data_tensors(self.dataset, self.dst_train, self.class_to_indices, self.ipc, self.class_map, eval_iter, self.random_data_path)
+                random_data_tensors, random_data_hard_labels = random_data_tensors.to(self.device), random_data_hard_labels.to(self.device)
             elif self.random_data_format == 'image':
                 if self.dataset in ['CIFAR10', 'CIFAR100']:
                     random_data_path = get_random_data_path_from_cifar(self.dataset, self.dst_train, self.class_to_indices, self.ipc, eval_iter, self.random_data_path)
@@ -394,7 +397,8 @@ class AugmentationRobustScore:
         else:
             if self.random_data_format == 'tensor':
                 random_data_tensors = torch.empty((self.num_classes * self.ipc, 3, self.im_size[0], self.im_size[1]), 
-                                                    device='cpu')
+                                                    device=self.device)
+                random_data_hard_labels = torch.empty((self.num_classes * self.ipc), dtype=torch.long, device=self.device)
             elif self.random_data_format == 'image':
                 random_data_path = ""
             else:
@@ -403,6 +407,7 @@ class AugmentationRobustScore:
         if self.use_dist:
             if self.random_data_format == 'tensor':
                 torch.distributed.broadcast(random_data_tensors, src=0)
+                torch.distributed.broadcast(random_data_hard_labels, src=0)
             elif self.random_data_format == 'image':
                 random_data_path = broadcast_string(random_data_path, device=self.device, src=0)
 
@@ -412,7 +417,8 @@ class AugmentationRobustScore:
             random_data_soft_labels = None
 
         if self.random_data_format == 'tensor':
-            return None, random_data_tensors, random_data_hard_labels, random_data_soft_labels
+            # keep tensors on CPU so that DataLoader workers can index them
+            return None, random_data_tensors.cpu(), random_data_hard_labels.cpu(), random_data_soft_labels
         else:
             return random_data_path, None, None, None
     
@@ -576,8 +582,9 @@ class AugmentationRobustScore:
 
             with_aug_score = 1.00 * (syn_data_with_aug_acc - random_data_with_aug_acc)
             without_aug_score = 1.00 * (syn_data_without_aug_acc - random_data_without_aug_acc)
-            beta = ars_lambda * with_aug_score + (1 - ars_lambda) * without_aug_score
-            ars = (np.exp(beta) - np.exp(-1)) / (np.exp(1) - np.exp(-1))
+            # accuracies are in percentage points, while beta must be in [-1, 1]
+            beta = (ars_lambda * with_aug_score + (1 - ars_lambda) * without_aug_score) / 100
+            ars = 100 * (np.exp(beta) - np.exp(-1)) / (np.exp(1) - np.exp(-1))
 
             with_aug_scores.append(with_aug_score)
             without_aug_scores.append(without_aug_score)
@@ -617,6 +624,10 @@ class AugmentationRobustScore:
 
         if self.use_dist:
             torch.distributed.destroy_process_group()
+
+        # means and stds are only computed on rank 0
+        if self.rank != 0:
+            return None
 
         return {
             "with_aug_scores_mean": with_aug_scores_mean,
