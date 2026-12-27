@@ -5,7 +5,6 @@
 [book]
 authors             = ["DD-Ranking Team"]
 language            = "en"
-multilingual        = false
 src                 = "doc"
 title               = "DD-Ranking API Documentation"
 

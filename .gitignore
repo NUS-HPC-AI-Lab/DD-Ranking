@@ -8,3 +8,6 @@ PKG-INFO
 build/
 *.pyc
 *.txt
+
+# Local PyPI configuration
+.pypirc
