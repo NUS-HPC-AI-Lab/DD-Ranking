@@ -225,7 +225,7 @@ def get_random_data_tensors(dataset_name, dataset, class_to_indices, n_images_pe
     selected_images, selected_labels = [], []
     for i, (image, label) in enumerate(subset_dataset):
         selected_images.append(image)
-        selected_labels.append(class_map[label])
+        selected_labels.append(class_map[int(label)])
     selected_images = torch.stack(selected_images, dim=0)
     selected_labels = torch.tensor(selected_labels, dtype=torch.long)
     if saved_path is not None:
