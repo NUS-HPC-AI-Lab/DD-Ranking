@@ -21,13 +21,15 @@ Fair and benchmark for dataset distillation.
 
 *Latest News* 🔥
 
-[Latest] We have released the v0.2.0 version of DD-Ranking. Please install the latest version via `pip install ddranking==0.2.0` or `pip install ddranking --upgrade`.
+[Latest] We have released the v0.2.1 version of DD-Ranking. It fixes the scale of LRS and ARS and several bugs that stopped evaluations, so LRS and ARS values computed with v0.2.0 should be recomputed. Please update your package via `pip install ddranking==0.2.1` or `pip install ddranking --upgrade`.
 
 <details>
 <summary>Unfold to see more details.</summary>
 <br>
 
-- [2025/06] We have released the v0.2.0 version of DD-Ranking. Please install the latest version via `pip install ddranking==0.2.0` or `pip install ddranking --upgrade`.
+- [2026/12] We have released the v0.2.1 version of DD-Ranking. It fixes the scale of LRS and ARS and several bugs that stopped evaluations, so LRS and ARS values computed with v0.2.0 should be recomputed. Please update your package via `pip install ddranking==0.2.1` or `pip install ddranking --upgrade`.
+
+- [2025/06] We have released the v0.2.0 version of DD-Ranking.
 
 - [2025/02] We have fixed some bugs and released a new version of DD-Ranking. Please update your package via `pip install ddranking==0.1.4` or `pip install ddranking --upgrade`.
 
