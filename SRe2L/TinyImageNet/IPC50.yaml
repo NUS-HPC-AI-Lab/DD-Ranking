@@ -3,7 +3,7 @@ dataset: TinyImageNet
 real_data_path: ./datasets/
 
 # synthetic data
-ipc: 10
+ipc: 50
 im_size: [64, 64]
 
 # agent model

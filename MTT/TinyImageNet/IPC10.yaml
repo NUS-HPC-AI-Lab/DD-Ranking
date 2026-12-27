@@ -29,6 +29,7 @@ use_zca: false
 # training specifics
 optimizer: sgd
 lr_scheduler: step
+step_size: 500
 weight_decay: 0.0005
 momentum: 0.9
 num_eval: 5

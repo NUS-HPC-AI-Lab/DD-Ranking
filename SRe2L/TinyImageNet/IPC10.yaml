@@ -1,6 +1,6 @@
 # real data
 dataset: TinyImageNet
-real_data_path: /home/wangkai/datasets/tiny-imagenet-200/
+real_data_path: ./dataset/tiny-imagenet-200/
 
 # synthetic data
 ipc: 10
