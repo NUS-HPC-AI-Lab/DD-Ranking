@@ -1,13 +1,11 @@
 ## Installation
 
-From pip
+Install DD-Ranking from source:
 
 ```bash
-pip install ddranking
+git clone https://github.com/NUS-HPC-AI-Lab/DD-Ranking.git
+cd DD-Ranking
+pip install -e .
 ```
 
-From source
-
-```bash
-python setup.py install
-```
+To update, run `git pull` in the `DD-Ranking` folder.
