@@ -15,7 +15,7 @@ from ddranking.utils import set_seed, train_one_epoch, validate, get_optimizer, 
 from ddranking.aug import DSA, Mixup, Cutmix, ZCAWhitening
 from ddranking.config import Config
 from ddranking.utils import logging, broadcast_string
-from ddranking.utils import REAL_DATA_ACC_CACHE, REAL_DATA_TRAINING_CONFIG
+from ddranking.utils import REAL_DATA_ACC_CACHE, REAL_DATA_TRAINING_CONFIG, scale_step_size
 
 
 class LabelRobustScoreHard:
@@ -255,8 +255,8 @@ class LabelRobustScoreHard:
             lr_scheduler = get_lr_scheduler(
                 real_data_training_config['lr_scheduler'], 
                 optimizer, 
-                real_data_training_config['num_epochs'], 
-                real_data_training_config['step_size']
+                self.num_epochs, 
+                scale_step_size(real_data_training_config, self.num_epochs)
             )
         else:
             optimizer = get_optimizer(self.optimizer, model, lr, self.weight_decay, self.momentum)
@@ -270,7 +270,7 @@ class LabelRobustScoreHard:
                 loader=train_loader, 
                 loss_fn=loss_fn, 
                 optimizer=optimizer,
-                aug_func=self.aug_func if mode == 'syn' else None,
+                aug_func=self.aug_func,
                 lr_scheduler=lr_scheduler,
                 class_map=self.class_map if mode == 'real' else None,
                 device=self.device

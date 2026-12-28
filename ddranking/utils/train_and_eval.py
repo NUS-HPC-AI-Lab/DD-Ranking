@@ -109,6 +109,11 @@ REAL_DATA_TRAINING_CONFIG = {
 }
 
 
+def scale_step_size(config, num_epochs):
+    """Keep the learning rate decay of a full-data preset at the same fraction of training for any number of epochs."""
+    return max(1, round(config['step_size'] * num_epochs / config['num_epochs']))
+
+
 def default_augmentation(images):    
     return images
 

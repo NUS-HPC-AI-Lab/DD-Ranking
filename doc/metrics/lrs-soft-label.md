@@ -23,6 +23,8 @@ dd_ranking.metrics.LabelRobustScoreSoft(config: Optional[Config] = None,
     num_epochs: int=300, 
     use_zca: bool=False,
     use_aug_for_hard: bool=False,
+    real_data_aug_func: str=None,
+    real_data_aug_params: dict=None,
     random_data_format: str='tensor',
     random_data_path: str=None,
     real_batch_size: int=256, 
@@ -57,6 +59,8 @@ A class for evaluating the performance of a dataset distillation method with sof
 - **data_aug_func**(<span style="color:#FF6B00;">str</span>): Data augmentation function used during training. Currently supports `dsa`, `cutmix`, `mixup`. See [augmentations](../augmentations/overview.md) for more details.
 - **aug_params**(<span style="color:#FF6B00;">dict</span>): Parameters for the data augmentation function.
 - **use_aug_for_hard**(<span style="color:#FF6B00;">bool</span>): Whether to use the data augmentation specified in `data_aug_func` for hard label evaluation.
+- **real_data_aug_func**(<span style="color:#FF6B00;">str</span>): Data augmentation for the full-dataset reference. `dsa` or `None`. With `None`, the reference uses the same augmentation as hard label evaluation.
+- **real_data_aug_params**(<span style="color:#FF6B00;">dict</span>): Parameters of `real_data_aug_func`.
 - **optimizer**(<span style="color:#FF6B00;">str</span>): Name of the optimizer. Currently supports torch-based optimizers - `sgd`, `adam`, and `adamw`.
 - **lr_scheduler**(<span style="color:#FF6B00;">str</span>): Name of the learning rate scheduler. Currently supports torch-based schedulers - `step`, `cosine`, `lambda_step`, and `cosineannealing`.
 - **weight_decay**(<span style="color:#FF6B00;">float</span>): Weight decay for the optimizer.

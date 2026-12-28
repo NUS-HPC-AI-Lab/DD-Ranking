@@ -48,6 +48,18 @@ custom_val_trans:
 
 use_aug_for_hard: false
 
+# augmentation for the full-data reference
+real_data_aug_func: dsa
+real_data_aug_params:
+    flip: 0.5
+    rotate: 15.0
+    saturation: 2.0
+    brightness: 1.0
+    contrast: 0.5
+    scale: 1.2
+    crop: 0.125
+    cutout: 0.5
+
 # soft label settings
 soft_label_mode: M
 soft_label_criterion: kl
