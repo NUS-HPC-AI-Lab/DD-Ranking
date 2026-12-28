@@ -9,7 +9,7 @@ dd_ranking.metrics.LabelRobustScoreHard(config=None,
     ipc: int = 10,
     model_name: str = 'ConvNet-3',
     data_aug_func: str = 'cutmix',
-    aug_params: dict = {'cutmix_p': 1.0},
+    aug_params: dict = {'beta': 1.0},
     optimizer: str = 'sgd',
     lr_scheduler: str = 'step',
     step_size: int = None,
@@ -107,7 +107,7 @@ A dictionary with the following keys:
 
 with config file:
 ```python
->>> config = Config('/path/to/config.yaml')
+>>> config = Config.from_file('/path/to/config.yaml')
 >>> evaluator = LabelRobustScoreHard(config=config)
 # load the image and hard labels
 >>> image_tensor, hard_labels = ...
