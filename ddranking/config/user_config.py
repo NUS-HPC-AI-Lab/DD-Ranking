@@ -45,9 +45,9 @@ class Config:
     def get(self, key: str, default: Any = None):
         """Get a value from the config."""
         if key == "custom_train_trans":
-            return self.load_transforms_from_yaml(self.config["custom_train_trans"])
+            return self.load_transforms_from_yaml(self.config.get("custom_train_trans"))
         elif key == "custom_val_trans":
-            return self.load_transforms_from_yaml(self.config["custom_val_trans"])
+            return self.load_transforms_from_yaml(self.config.get("custom_val_trans"))
         elif key == "im_size":
             return tuple(self.config.get("im_size", default))
         
