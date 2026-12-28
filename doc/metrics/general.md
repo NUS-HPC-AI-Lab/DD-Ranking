@@ -3,35 +3,37 @@
 <div style="background-color:#F7F7F7; padding:15px; border:1px solid #E0E0E0; border-top:3px solid #FF0000; font-family:monospace; font-size:14px;">
 
 <span style="color:#FF6B00;">CLASS</span> 
-dd_ranking.metrics.GeneralEvaluator(config: Optional[Config] = None,
+ddranking.metrics.GeneralEvaluator(config: Optional[Config] = None,
     dataset: str = 'CIFAR10',
-    real_data_path: str = './dataset/',
+    real_data_path: str = './dataset',
     ipc: int = 10,
     model_name: str = 'ConvNet-3',
-    soft_label_mode: str='S',
-    soft_label_criterion: str='kl', 
-    temperature: float=1.0,
-    data_aug_func: str='cutmix', 
-    aug_params: dict={'cutmix_p': 1.0}, 
-    optimizer: str='sgd', 
-    lr_scheduler: str='step', 
-    weight_decay: float=0.0005, 
-    momentum: float=0.9, 
-    num_eval: int=5, 
-    im_size: tuple=(32, 32), 
-    num_epochs: int=300, 
-    use_zca: bool=False,
-    real_batch_size: int=256, 
-    syn_batch_size: int=256, 
-    default_lr: float=0.01, 
-    save_path: str=None, 
-    stu_use_torchvision: bool=False, 
-    tea_use_torchvision: bool=False, 
-    num_workers: int=4, 
-    teacher_dir: str='./teacher_models', 
-    custom_train_trans: Optional[Callable]=None, 
-    custom_val_trans: Optional[Callable]=None, 
-    device: str="cuda"
+    use_soft_label: bool = False,
+    optimizer: str = 'adamw',
+    lr_scheduler: str = 'cosine',
+    weight_decay: float = 0.01,
+    momentum: float = 0.9,
+    step_size: int = None,
+    data_aug_func: str = 'dsa',
+    aug_params: dict = None,
+    soft_label_mode: str = 'M',
+    soft_label_criterion: str = 'kl',
+    loss_fn_kwargs: dict = None,
+    num_eval: int = 5,
+    im_size: tuple = (32, 32),
+    num_epochs: int = 300,
+    syn_batch_size: int = 256,
+    use_zca: bool = False,
+    stu_use_torchvision: bool = False,
+    tea_use_torchvision: bool = False,
+    teacher_dir: str = './teacher_models',
+    teacher_model_names: List[str] = None,
+    custom_train_trans: Optional[Callable] = None,
+    custom_val_trans: Optional[Callable] = None,
+    num_workers: int = 4,
+    save_path: str = None,
+    dist: bool = False,
+    device: str = 'cuda'
 )
 [**[SOURCE]**](https://github.com/NUS-HPC-AI-Lab/DD-Ranking/blob/main/ddranking/metrics/general.py)
 </div>
@@ -39,7 +41,10 @@ dd_ranking.metrics.GeneralEvaluator(config: Optional[Config] = None,
 A class for evaluating the traditional test accuracy of a surrogate model on the synthetic dataset under various settings (label type, data augmentation, etc.).
 
 ### Parameters
-Same as [Soft Label Evaluator](soft-label.md).
+- **use_soft_label**(<span style="color:#FF6B00;">bool</span>): Whether to train with soft labels. If it is `False`, the model is trained with hard labels, and `soft_label_mode`, `soft_label_criterion`, `loss_fn_kwargs` and the teacher settings are not used.
+- **aug_params**(<span style="color:#FF6B00;">dict</span>): Parameters for the data augmentation. If it is not specified, `dsa` uses the common DSA parameters. It must be specified for `mixup` and `cutmix`.
+
+All other parameters are the same as in [LabelRobustScoreSoft](lrs-soft-label.md). A setting that is missing in the config file keeps the default value above.
 
 ### Methods
 <div style="background-color:#F7F7F7; padding:15px; border:1px solid #E0E0E0; border-top:3px solid #FF0000; font-family:monospace; font-size:14px; margin-left:15px; margin-right:15px;">
@@ -53,12 +58,12 @@ This method computes the test accuracy of the surrogate model on the synthetic d
 #### Parameters
 
 - **image_tensor**(<span style="color:#FF6B00;">Tensor</span>): Image tensor. Must specify when `image_path` is not provided. We require the shape to be `(N x IPC, C, H, W)` where `N` is the number of classes.
-- **image_path**(<span style="color:#FF6B00;">str</span>): Path to the image. Must specify when `image_tensor` is not provided.
-- **labels**(<span style="color:#FF6B00;">Tensor</span>): Label tensor. It can be either hard labels or soft labels. When `soft_label_mode=S`, the label tensor must be provided.
+- **image_path**(<span style="color:#FF6B00;">str</span>): Path to a folder with one subfolder of images for each class. Must specify when `image_tensor` is not provided. It needs `custom_train_trans` and cannot be used when `soft_label_mode=S`.
+- **labels**(<span style="color:#FF6B00;">Tensor</span>): Label tensor. It can be either hard labels or soft labels. It must be provided when `use_soft_label=True` and `soft_label_mode=S`. If hard labels are not specified, we assume that the images are ordered by class.
 - **syn_lr**(<span style="color:#FF6B00;">float</span>): Learning rate for the synthetic dataset. If not specified, the learning rate will be tuned automatically.
 
 #### Returns
-A dictionary with the following keys:
+A dictionary with the following keys (`None` on all processes except rank 0):
 - **acc_mean**: Mean of test accuracy from `num_eval` rounds.
 - **acc_std**: Standard deviation of test accuracy from `num_eval` rounds.
 </div>
@@ -67,14 +72,14 @@ A dictionary with the following keys:
 
 with config file:
 ```python
->>> config = Config('/path/to/config.yaml')
+>>> config = Config.from_file('/path/to/config.yaml')
 >>> evaluator = GeneralEvaluator(config=config)
 # load image and labels
 >>> image_tensor, labels = ... 
 # compute metrics
 >>> evaluator.compute_metrics(image_tensor=image_tensor, labels=labels)
-# alternatively, provide image path
->>> evaluator.compute_metrics(image_path='path/to/image.jpg', labels=labels) 
+# alternatively, provide the image folder (not for soft_label_mode='S')
+>>> evaluator.compute_metrics(image_path='path/to/images') 
 ```
 
 with keyword arguments:
@@ -82,15 +87,17 @@ with keyword arguments:
 >>> evaluator = GeneralEvaluator(
 ...     dataset='CIFAR10',
 ...     model_name='ConvNet-3',
+...     use_soft_label=True,
 ...     soft_label_mode='S',
 ...     soft_label_criterion='sce',
-...     temperature=1.0,
+...     loss_fn_kwargs={'temperature': 1.0, 'scale_loss': False},
 ...     data_aug_func='cutmix',
 ...     aug_params={
-...         "cutmix_p": 1.0,
+...         "beta": 1.0,
 ...     },
 ...     optimizer='sgd',
 ...     lr_scheduler='step',
+...     step_size=150,
 ...     weight_decay=0.0005,
 ...     momentum=0.9,
 ...     stu_use_torchvision=False,
@@ -102,6 +109,4 @@ with keyword arguments:
 >>> image_tensor, labels = ... 
 # compute metrics
 >>> evaluator.compute_metrics(image_tensor=image_tensor, labels=labels)
-# alternatively, provide image path
->>> evaluator.compute_metrics(image_path='path/to/image.jpg', labels=labels) 
 ```

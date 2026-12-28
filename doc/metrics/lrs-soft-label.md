@@ -12,7 +12,7 @@ dd_ranking.metrics.LabelRobustScoreSoft(config: Optional[Config] = None,
     soft_label_criterion: str='kl',
     loss_fn_kwargs: dict=None,
     data_aug_func: str='cutmix', 
-    aug_params: dict={'cutmix_p': 1.0}, 
+    aug_params: dict={'beta': 1.0}, 
     optimizer: str='sgd', 
     lr_scheduler: str='step', 
     weight_decay: float=0.0005, 
@@ -129,7 +129,7 @@ A dictionary with the following keys:
 
 with config file:
 ```python
->>> config = Config('/path/to/config.yaml')
+>>> config = Config.from_file('/path/to/config.yaml')
 >>> evaluator = LabelRobustScoreSoft(config=config)
 # load image and soft labels
 >>> image_tensor, soft_labels = ... 
@@ -154,7 +154,7 @@ with keyword arguments:
 ...     },
 ...     data_aug_func='mixup',
 ...     aug_params={
-...         "mixup_p": 0.8,
+...         "lambda": 0.8,
 ...     },
 ...     optimizer='sgd',
 ...     lr_scheduler='step',
