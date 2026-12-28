@@ -21,19 +21,17 @@ Fair and benchmark for dataset distillation.
 
 *Latest News* 🔥
 
-[Latest] We have released the v0.2.1 version of DD-Ranking. It fixes the scale of LRS and ARS and several bugs that stopped evaluations, so LRS and ARS values computed with v0.2.0 should be recomputed. Please update your package via `pip install ddranking==0.2.1` or `pip install ddranking --upgrade`.
+[Latest] We have released the v0.2.1 version of DD-Ranking. It fixes the scale of LRS and ARS and several bugs that stopped evaluations, so LRS and ARS values computed with v0.2.0 should be recomputed. Please pull the latest code and [install it from source](#installation).
 
 <details>
 <summary>Unfold to see more details.</summary>
 <br>
 
-- [2026/12] We have released the v0.2.1 version of DD-Ranking. It fixes the scale of LRS and ARS and several bugs that stopped evaluations, so LRS and ARS values computed with v0.2.0 should be recomputed. Please update your package via `pip install ddranking==0.2.1` or `pip install ddranking --upgrade`.
+- [2026/12] We have released the v0.2.1 version of DD-Ranking. It fixes the scale of LRS and ARS and several bugs that stopped evaluations, so LRS and ARS values computed with v0.2.0 should be recomputed. Please pull the latest code and [install it from source](#installation).
 
 - [2025/06] We have released the v0.2.0 version of DD-Ranking.
 
-- [2025/02] We have fixed some bugs and released a new version of DD-Ranking. Please update your package via `pip install ddranking==0.1.4` or `pip install ddranking --upgrade`.
-
-- [2025/01] Our PyPI package is officially released! Users can now install DD-Ranking via `pip install ddranking`.
+- [2025/02] We have fixed some bugs and released a new version of DD-Ranking.
 
 - [2024/12/28] We officially released DD-Ranking! DD-Ranking provides us a new benchmark decoupling the impacts from knowledge distillation and data augmentation.
 </details>
@@ -139,24 +137,21 @@ DD-Ranking currently includes the following datasets and methods (categorized by
 
 ## Tutorial
 
-Install DD-Ranking with `pip` or from [source](https://github.com/NUS-HPC-AI-Lab/DD-Ranking/tree/main):
-
 ### Installation
 
-From pip
+Install DD-Ranking from source:
 
 ```bash
-pip install ddranking
+git clone https://github.com/NUS-HPC-AI-Lab/DD-Ranking.git
+cd DD-Ranking
+pip install -e .
 ```
 
-From source
+To update, run `git pull` in the `DD-Ranking` folder.
 
-```bash
-python setup.py install
-```
 ### Quickstart
 
-Below is a step-by-step guide on how to use our `ddranking`. This demo is based on LRS on soft labels (source code can be found in `demo_lrs_soft.py`). You can find LRS on hard labels in `demo_lrs_hard.py` and ARS in `demo_aug.py`.
+Below is a step-by-step guide on how to use our `ddranking`. This demo is based on LRS on soft labels (source code can be found in `demo_soft.py`). You can find LRS on hard labels in `demo_hard.py` and ARS in `demo_aug.py`.
 DD-Ranking supports multi-GPU Distributed evaluation. You can simply use `torchrun` to launch the evaluation.
 
 **Step1**: Intialize a soft-label metric evaluator object. Config files are recommended for users to specify hyper-parameters. Sample config files are provided [here](https://github.com/NUS-HPC-AI-Lab/DD-Ranking/tree/main/configs).
@@ -184,14 +179,14 @@ teacher_dir = "./teacher_models"		# Specify your path to teacher model chcekpoin
 teacher_model_names = ["ConvNet-3"]      # Specify your teacher model names
 im_size = (32, 32)                      # Specify your image size
 dsa_params = {                          # Specify your data augmentation parameters
-    "prob_flip": 0.5,
-    "ratio_rotate": 15.0,
+    "flip": 0.5,
+    "rotate": 15.0,
     "saturation": 2.0,
     "brightness": 1.0,
     "contrast": 0.5,
-    "ratio_scale": 1.2,
-    "ratio_crop_pad": 0.125,
-    "ratio_cutout": 0.5
+    "scale": 1.2,
+    "crop": 0.125,
+    "cutout": 0.5
 }
 random_data_format = "tensor"              # Specify your random data format (tensor or image)
 random_data_path = "./random_data"          # Specify your random data path
@@ -223,7 +218,7 @@ lrs_soft_metric = LabelRobustScoreSoft(
 ```
 </details>
 
-For detailed explanation for hyper-parameters, please refer to our <a href="">documentation</a>.
+For detailed explanation for hyper-parameters, please refer to our <a href="https://nus-hpc-ai-lab.github.io/DD-Ranking/">documentation</a>.
 
 **Step 2:** Load your synthetic data, labels (if any), and learning rate (if any).
 
