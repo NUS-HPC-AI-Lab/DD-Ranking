@@ -68,9 +68,9 @@ random_data_path: ./random_data     # path to the save the random data
 To use config file, you can follow the example below.
 
 ```python
-from dd_ranking.metrics import LabelRobustScoreSoft
+from ddranking.metrics import LabelRobustScoreSoft
 
-config = Config(config_path='./config.yaml')
+config = Config.from_file('./config.yaml')
 evaluator = LabelRobustScoreSoft(config)
 ```
 
