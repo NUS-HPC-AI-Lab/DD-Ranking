@@ -16,7 +16,7 @@ from ddranking.utils import set_seed, train_one_epoch, validate, get_optimizer, 
 from ddranking.loss import SoftCrossEntropyLoss, KLDivergenceLoss, MSEGTLoss
 from ddranking.aug import DSA, Mixup, Cutmix, ZCAWhitening
 from ddranking.config import Config
-from ddranking.utils import REAL_DATA_TRAINING_CONFIG, REAL_DATA_ACC_CACHE
+from ddranking.utils import REAL_DATA_TRAINING_CONFIG, REAL_DATA_ACC_CACHE, scale_step_size
 
 
 class LabelRobustScoreSoft:
@@ -27,7 +27,8 @@ class LabelRobustScoreSoft:
                  im_size: tuple=(32, 32), num_epochs: int=300, use_zca: bool=False, use_aug_for_hard: bool=False, random_data_format: str='tensors', 
                  random_data_path: str=None, real_batch_size: int=256, syn_batch_size: int=256, save_path: str=None, eval_full_data: bool=False,
                  stu_use_torchvision: bool=False, tea_use_torchvision: bool=False, num_workers: int=4, teacher_dir: str='./teacher_models', teacher_model_names: List[str]=None, 
-                 custom_train_trans: transforms.Compose=None, custom_val_trans: transforms.Compose=None, device: str="cuda", dist: bool=False):
+                 custom_train_trans: transforms.Compose=None, custom_val_trans: transforms.Compose=None, device: str="cuda", dist: bool=False,
+                 real_data_aug_func: str=None, real_data_aug_params: dict=None):
 
         if config is not None:
             self.config = config
@@ -49,6 +50,8 @@ class LabelRobustScoreSoft:
             num_epochs = self.config.get('num_epochs')
             use_zca = self.config.get('use_zca')
             use_aug_for_hard = self.config.get('use_aug_for_hard')
+            real_data_aug_func = self.config.get('real_data_aug_func')
+            real_data_aug_params = self.config.get('real_data_aug_params')
             random_data_format = self.config.get('random_data_format')
             random_data_path = self.config.get('random_data_path')
             real_batch_size = self.config.get('real_batch_size')
@@ -144,6 +147,13 @@ class LabelRobustScoreSoft:
         else:
             self.aug_func = None
         self.use_aug_for_hard = use_aug_for_hard
+        # the full-data model uses the augmentation of hard-label training, unless the recipe names another one
+        if real_data_aug_func is None:
+            self.real_data_aug_func = self.aug_func if use_aug_for_hard else None
+        elif real_data_aug_func == 'dsa':
+            self.real_data_aug_func = DSA(real_data_aug_params)
+        else:
+            raise ValueError(f"Real data augmentation {real_data_aug_func} not supported")
 
         # save path
         if not save_path:
@@ -296,12 +306,17 @@ class LabelRobustScoreSoft:
             lr_scheduler = get_lr_scheduler(
                 real_data_training_config['lr_scheduler'], 
                 optimizer, 
-                real_data_training_config['num_epochs'], 
-                real_data_training_config['step_size']
+                self.num_epochs, 
+                scale_step_size(real_data_training_config, self.num_epochs)
             )
         else:
             optimizer = get_optimizer(self.optimizer, model, lr, self.weight_decay, self.momentum)
             lr_scheduler = get_lr_scheduler(self.lr_scheduler, optimizer, self.num_epochs, self.step_size)
+
+        if mode == 'real':
+            aug_func = self.real_data_aug_func
+        else:
+            aug_func = self.aug_func if self.use_aug_for_hard else None
 
         best_acc1 = 0
         for epoch in tqdm(range(self.num_epochs), total=self.num_epochs, desc="Training with hard labels", disable=self.rank != 0):
@@ -311,7 +326,7 @@ class LabelRobustScoreSoft:
                 loader=train_loader,
                 loss_fn=loss_fn, 
                 optimizer=optimizer,
-                aug_func=self.aug_func if self.use_aug_for_hard else None,
+                aug_func=aug_func,
                 lr_scheduler=lr_scheduler, 
                 tea_models=None,
                 class_map=self.class_map if mode == 'real' else None,

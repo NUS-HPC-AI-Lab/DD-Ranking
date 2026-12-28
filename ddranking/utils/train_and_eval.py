@@ -40,6 +40,17 @@ REAL_DATA_TRAINING_CONFIG = {
         "gamma": 0,
         "momentum": (0.9, 0.999)
     },
+    "TinyImageNet-ConvNet-4": {
+        "optimizer": "sgd",
+        "lr_scheduler": "step",
+        "weight_decay": 0.0005,
+        "momentum": 0.9,
+        "num_epochs": 100,
+        "batch_size": 512,
+        "lr": 0.01,
+        "step_size": 50,
+        "gamma": 0.1
+    },
     "TinyImageNet-ConvNet-4-BN": {
         "optimizer": "sgd",
         "lr_scheduler": "step",
@@ -96,6 +107,11 @@ REAL_DATA_TRAINING_CONFIG = {
         "gamma": 0.1
     }
 }
+
+
+def scale_step_size(config, num_epochs):
+    """Keep the learning rate decay of a full-data preset at the same fraction of training for any number of epochs."""
+    return max(1, round(config['step_size'] * num_epochs / config['num_epochs']))
 
 
 def default_augmentation(images):    
